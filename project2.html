@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Adaptive Learning Management System — Prototype</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <!-- PDF.js (for basic PDF text extraction) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.9.179/pdf.min.js"></script>
+  <!-- Chart.js for charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    /* ---------- Core layout & vibrant theme ---------- */
+    :root{
+      --bg1: #000428;
+      --bg2: #004e92;
+      --accent1: #00ffff;
+      --accent2: #39ff14;
+      --accent3: #00bfff;
+      --glass: rgba(255,255,255,0.06);
+      --card-bg: linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));
+      --radius: 14px;
+      --maxw: 1100px;
+    }
+    *{box-sizing:border-box}
+    html,body{
+      height:100%;
+      margin:0;
+      font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;
+      background: linear-gradient(135deg,var(--bg1),var(--bg2));
+      color:#eaf7ff;
+      -webkit-font-smoothing:antialiased;
+    }
+
+    .app {
+      max-width: var(--maxw);
+      margin: 32px auto;
+      padding: 28px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header {
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:16px;
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display:flex;
+      gap:12px;
+      align-items:center;
+    }
+
+    .logo {
+      width:56px;height:56px;border-radius:12px;
+      background: conic-gradient(from 200deg, var(--accent1), var(--accent3), var(--accent2));
+      box-shadow: 0 6px 30px rgba(0,255,255,0.08), inset 0 -6px 10px rgba(0,0,0,0.2);
+      display:flex;align-items:center;justify-content:center;font-weight:700;color:#002;
+      font-size:20px;
+    }
+
+    h1 { margin:0; font-size:20px; letter-spacing:0.2px; }
+    p.lead { margin:0;color:#dffafd;opacity:0.85;font-size:13px }
+
+    nav { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+    nav button {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.07);
+      color: #dffafd;
+      padding:8px 14px; border-radius: 10px;
+      cursor:pointer; font-weight:600;
+      transition: all .18s ease;
+    }
+    nav button.active {
+      background: linear-gradient(90deg,var(--accent1),var(--accent3));
+      color:#002;
+      box-shadow: 0 8px 30px rgba(0,255,255,0.08);
+      transform: translateY(-2px);
+    }
+
+    main { display:grid; grid-template-columns: 1fr; gap:18px; margin-top:18px; }
+
+    .grid2 { display:grid; grid-template-columns: 1fr 420px; gap:18px; align-items:start; }
+    @media (max-width:980px){ .grid2{ grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card-bg);
+      border-radius: var(--radius);
+      padding:18px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.45), inset 0 1px rgba(255,255,255,0.02);
+      border: 1px solid rgba(255,255,255,0.03);
+    }
+
+    .muted { color: #bfeff8; opacity:0.85; font-size:13px; }
+
+    /* upload area */
+    .upload-area {
+      border: 2px dashed rgba(255,255,255,0.06);
+      border-radius:12px; padding:18px; text-align:center; background: rgba(255,255,255,0.01);
+    }
+    .upload-area input { display:none }
+    .btn {
+      display:inline-block; padding:10px 16px; border-radius:12px; font-weight:700;
+      cursor:pointer; border:none; background: linear-gradient(90deg,var(--accent1),var(--accent3));
+      color:#002; box-shadow: 0 10px 30px rgba(0,255,255,0.06);
+    }
+
+    .small { font-size:13px }
+    .file-list { margin-top:12px; text-align:left; max-height:160px; overflow:auto; padding-right:6px; }
+    .file-item { padding:10px;border-radius:10px;margin-bottom:8px;background: rgba(255,255,255,0.01);display:flex;justify-content:space-between;align-items:center }
+    .file-item .meta { font-size:13px; color:#dff; opacity:0.9 }
+    .file-item .actions button{ margin-left:8px; padding:6px 8px; border-radius:9px; background: transparent; color:#dff; border:1px solid rgba(255,255,255,0.04); cursor:pointer }
+
+    /* assessment list */
+    .question { margin-bottom:12px; text-align:left }
+    .question h4 { margin:0 0 6px 0; font-size:15px }
+    .options { display:flex; gap:8px; flex-wrap:wrap }
+    .option { padding:8px 12px; border-radius:10px; background: rgba(255,255,255,0.02); border:1px solid rgba(255,255,255,0.03); cursor:pointer }
+
+    /* dashboard */
+    .chart-wrap { height:260px; width:100%; }
+
+    /* recommendations */
+    .rec-list { list-style:none; padding:0; margin:0 }
+    .rec-item { padding:12px; border-radius:10px; margin-bottom:10px; background: linear-gradient(120deg, rgba(0,255,255,0.02), rgba(57,255,20,0.01)) }
+
+    footer { margin-top:18px; text-align:center; opacity:0.9; color:#dff; font-size:13px }
+
+    /* floating decorative glows */
+    .glow {
+      pointer-events:none;
+      position:absolute; border-radius:50%;
+      filter: blur(50px); opacity:0.12;
+      mix-blend-mode:screen;
+    }
+    .g1{ width:320px;height:320px; right:-80px; top:-120px; background: radial-gradient(circle,#00ffff, transparent) }
+    .g2{ width:200px;height:200px; left:-60px; bottom:-80px; background: radial-gradient(circle,#39ff14, transparent) }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="glow g1"></div>
+    <div class="glow g2"></div>
+
+    <header>
+      <div class="brand">
+        <div class="logo">AL</div>
+        <div>
+          <h1>Adaptive Learning Management</h1>
+          <p class="lead">Prototype — document processing, auto-assessments, analytics & recommendations</p>
+        </div>
+      </div>
+
+      <nav id="nav">
+        <button class="active" data-section="home">Home</button>
+        <button data-section="upload">Upload</button>
+        <button data-section="assess">Assessments</button>
+        <button data-section="dashboard">Dashboard</button>
+        <button data-section="recs">Recommendations</button>
+        <button data-section="about">About</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- HOME -->
+      <section id="home" class="card section">
+        <h2>Welcome 👋</h2>
+        <p class="muted">This is a frontend prototype of an Adaptive Learning Management System, focused on:
+          <strong>document processing</strong> (PDF/text), <strong>auto assessment generation</strong>, <strong>performance analytics</strong>, and <strong>personalized recommendations</strong>.
+        </p>
+
+        <div style="display:flex;gap:12px;margin-top:18px;flex-wrap:wrap;">
+          <div style="flex:1; min-width:240px" class="card">
+            <h3 style="margin-top:0">How it works (demo)</h3>
+            <ol style="text-align:left; padding-left:18px">
+              <li>Upload course notes (TXT or PDF)</li>
+              <li>Click "Generate Assessments" — system creates MCQs and fill-in-the-blank questions from text</li>
+              <li>Check Dashboard for mock progress analytics</li>
+              <li>Get recommended topics based on frequency & weak topics</li>
+            </ol>
+          </div>
+
+          <div style="width:360px" class="card">
+            <h3 style="margin-top:0">Quick actions</h3>
+            <p class="small">Upload a file or try the sample content to see the full flow.</p>
+            <div style="display:flex;gap:8px;margin-top:10px">
+              <label class="btn" id="btn-sample">Load Sample</label>
+              <label class="btn" id="btn-generate-assess">Generate Assessments</label>
+              <label class="btn" id="nav-upload">Go to Upload</label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- GRID: upload + side -->
+      <div class="grid2">
+        <!-- Upload area -->
+        <section id="upload" class="card section" style="min-height:220px">
+          <h2>Document Processing</h2>
+          <p class="muted">Upload educational content (PDF/text). The prototype extracts text for assessments & analytics.</p>
+
+          <div class="upload-area" style="margin-top:12px">
+            <input type="file" id="file-input" accept=".txt,.pdf" multiple>
+            <p class="small">Choose one or more .txt or .pdf files</p>
+            <label class="btn" for="file-input">Select Files</label>
+            <div class="file-list" id="file-list"></div>
+            <div style="margin-top:12px;">
+              <button class="btn" id="btn-extract">Extract Text</button>
+              <button class="btn" id="btn-clear" style="background:transparent;color:#dff;border:1px solid rgba(255,255,255,0.06)">Clear</button>
+            </div>
+          </div>
+
+          <div style="margin-top:12px" class="card">
+            <h3 style="margin-top:0">Extracted Text Preview</h3>
+            <textarea id="extracted-text" style="width:100%;height:160px;border-radius:10px;padding:12px;background:rgba(0,0,0,0.3);color:#eaffff;border:none" placeholder="No text extracted yet..."></textarea>
+          </div>
+        </section>
+
+        <!-- Right column: quick analytics + instructions -->
+        <aside class="card">
+          <h3 style="margin-top:0">Upload Tips</h3>
+          <p class="small muted">Use PDFs with clear selectable text for best extraction. For scanned PDFs OCR would be needed (not included in prototype).</p>
+
+          <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+
+          <h4 style="margin:6px 0">Stats</h4>
+          <p id="stats" class="muted">Files: 0 • Words: 0 • Generated Questions: 0</p>
+          <div style="margin-top:8px">
+            <button class="btn" id="btn-generate-from-text">Generate From Text</button>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Assessments section -->
+      <section id="assess" class="card section" style="display:none">
+        <h2>Automated Assessments</h2>
+        <p class="muted">Questions are generated from the uploaded content. This prototype uses heuristics: selects sentences and creates MCQs or blanks.</p>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+          <div style="flex:1" class="card">
+            <h3 style="margin-top:0">Questions</h3>
+            <div id="questions-list"></div>
+            <div style="margin-top:12px">
+              <button class="btn" id="btn-regenerate">Regenerate Questions</button>
+              <button class="btn" id="btn-export-quiz" style="background:transparent;color:#dff;border:1px solid rgba(255,255,255,0.06)">Export (JSON)</button>
+            </div>
+          </div>
+
+          <div style="width:360px" class="card">
+            <h3 style="margin-top:0">Assessment Settings</h3>
+            <label class="small">Number of questions: <input type="number" id="num-questions" value="6" min="1" max="30" style="width:70px;margin-left:8px"></label>
+            <p class="small muted" style="margin-top:8px">Question types: MCQ & Fill-in-the-blank (both).</p>
+            <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+            <h4 style="margin:6px 0">Try it</h4>
+            <p class="small">Click <strong>Generate Assessments</strong> from header or quick actions to produce questions from the extracted text.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Dashboard -->
+      <section id="dashboard" class="card section" style="display:none">
+        <h2>Performance Analytics</h2>
+        <p class="muted">This uses mock scoring & progress visualization derived from generated questions.</p>
+
+        <div style="display:grid; grid-template-columns: 1fr 380px; gap:12px; align-items:start">
+          <div class="card">
+            <h3 style="margin-top:0">Score Over Time</h3>
+            <div class="chart-wrap">
+              <canvas id="scoreChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0">Topic Breakdown</h3>
+            <div class="chart-wrap" style="height:230px">
+              <canvas id="topicChart"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <div style="margin-top:12px" class="card">
+          <h3 style="margin-top:0">Recent Activity</h3>
+          <ul id="activity" style="padding-left:14px"></ul>
+        </div>
+      </section>
+
+      <!-- Recommendations -->
+      <section id="recs" class="card section" style="display:none">
+        <h2>Personalized Study Recommendations</h2>
+        <p class="muted">Suggestions are based on keyword frequency and mock weak-topic identification.</p>
+
+        <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
+          <div style="flex:1" class="card">
+            <h3 style="margin-top:0">Recommendations</h3>
+            <ul class="rec-list" id="rec-list"></ul>
+          </div>
+
+          <div style="width:360px" class="card">
+            <h3 style="margin-top:0">Insights</h3>
+            <p class="small muted" id="insights">No insights yet — upload material and generate assessments.</p>
+            <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+            <p class="small">You can export recommended study plan or copy topics to clipboard for your notes.</p>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn" id="btn-export-recs">Export Plan</button>
+              <button class="btn" id="btn-copy-recs" style="background:transparent;color:#dff;border:1px solid rgba(255,255,255,0.06)">Copy</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABOUT -->
+      <section id="about" class="card section" style="display:none">
+        <h2>About this Prototype</h2>
+        <p class="muted">This is a demo frontend to showcase features requested in the problem statement:
+          <strong>document processing</strong>, <strong>automated assessment generation</strong>, <strong>performance analytics</strong>, and <strong>personalized study recommendations</strong>.
+        </p>
+        <p class="small" style="margin-top:10px">For production: you would add backend services for scale, robust PDF OCR, a question-generation model (LLM) for high-quality questions, persistent user accounts, and secure analytics storage.</p>
+      </section>
+
+      <footer>
+        Prototype • built for demo • not for production
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    /* ---------- Simple SPA navigation ---------- */
+    (function(){
+      const nav = document.getElementById('nav');
+      nav.addEventListener('click', (e) => {
+        if(e.target.tagName !== 'BUTTON') return;
+        document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));
+        e.target.classList.add('active');
+        const sec = e.target.dataset.section;
+        document.querySelectorAll('.section').forEach(s=> s.style.display = 'none');
+        document.getElementById(sec).style.display = 'block';
+        window.scrollTo({ top: 0, behavior:"smooth" });
+      });
+
+      // quick nav button
+      document.getElementById('nav-upload').addEventListener('click', ()=> {
+        document.querySelector('nav button[data-section="upload"]').click();
+      });
+      document.getElementById('btn-sample').addEventListener('click', loadSampleText);
+      document.getElementById('btn-generate-assess').addEventListener('click', ()=> {
+        document.querySelector('nav button[data-section="assess"]').click();
+        generateAssessments();
+      });
+      // also header generate
+      document.getElementById('btn-generate-from-text').addEventListener('click', ()=> {
+        document.querySelector('nav button[data-section="assess"]').click();
+        generateAssessments();
+      });
+    })();
+
+
+    /* ---------- File handling & text extraction ---------- */
+    const fileInput = document.getElementById('file-input');
+    const fileListEl = document.getElementById('file-list');
+    let uploadedFiles = [];
+    let extractedText = '';
+    let generatedQuestions = [];
+
+    fileInput.addEventListener('change', (e)=>{
+      uploadedFiles = Array.from(e.target.files);
+      renderFileList();
+    });
+
+    function renderFileList(){
+      fileListEl.innerHTML = '';
+      uploadedFiles.forEach((f, idx)=>{
+        const el = document.createElement('div'); el.className='file-item';
+        el.innerHTML = `<div class="meta"><strong>${escapeHtml(f.name)}</strong><div style="font-size:12px;margin-top:4px">${Math.round(f.size/1024)} KB • ${f.type || 'unknown'}</div></div>
+          <div class="actions"><button data-idx="${idx}" class="btn-preview">Preview</button><button data-idx="${idx}" class="btn-remove">Remove</button></div>`;
+        fileListEl.appendChild(el);
+      });
+
+      fileListEl.querySelectorAll('.btn-remove').forEach(b=>{
+        b.addEventListener('click', (ev)=> {
+          const idx = +ev.target.dataset.idx;
+          uploadedFiles.splice(idx,1);
+          renderFileList();
+        });
+      });
+      fileListEl.querySelectorAll('.btn-preview').forEach(b=>{
+        b.addEventListener('click', (ev)=> {
+          const idx = +ev.target.dataset.idx;
+          previewFile(uploadedFiles[idx]);
+        });
+      });
+    }
+
+    document.getElementById('btn-extract').addEventListener('click', async ()=>{
+      if(uploadedFiles.length===0){ alert('Please select files first'); return; }
+      extractedText = '';
+      for(const f of uploadedFiles) {
+        try {
+          const text = await extractTextFromFile(f);
+          extractedText += '\\n\\n' + text;
+        } catch(err){
+          console.error('extract error',err);
+        }
+      }
+      document.getElementById('extracted-text').value = extractedText.trim();
+      updateStats();
+      alert('Text extraction completed (for demo).');
+    });
+
+    document.getElementById('btn-clear').addEventListener('click', ()=>{
+      uploadedFiles = []; fileInput.value=''; renderFileList(); document.getElementById('extracted-text').value=''; extractedText=''; updateStats();
+    });
+
+    async function previewFile(file){
+      const txt = await extractTextFromFile(file);
+      const preview = txt.slice(0,2000) + (txt.length>2000? '...':'');
+      document.getElementById('extracted-text').value = preview;
+    }
+
+    async function extractTextFromFile(file){
+      const name = file.name.toLowerCase();
+      if(name.endsWith('.txt') || name.endsWith('.md')) {
+        return await file.text();
+      } else if(name.endsWith('.pdf')) {
+        // use PDF.js to extract text for each page
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({data: arrayBuffer}).promise;
+        let full = '';
+        for(let i=1;i<=pdf.numPages;i++){
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          const pageText = content.items.map(it => it.str).join(' ');
+          full += '\\n' + pageText;
+        }
+        return full;
+      } else {
+        return '';
+      }
+    }
+
+    // update stats
+    function updateStats(){
+      const words = (document.getElementById('extracted-text').value || '').trim().split(/\\s+/).filter(Boolean).length;
+      const text = document.getElementById('extracted-text').value || '';
+      document.getElementById('stats').textContent = Files: ${uploadedFiles.length} • Words: ${words} • Generated Questions: ${generatedQuestions.length};
+    }
+
+
+    /* ---------- Sample content (for demo) ---------- */
+    function loadSampleText(){
+      const sample = Adaptive Learning Management System\\n\\nObjective: Create an intelligent study companion that personalizes the learning experience for individual students.\\n\\nRequirements:\\n- Document processing capability for educational content (PDF/text upload)\\n- Automated assessment generation with multiple question formats\\n- Performance analytics and progress tracking dashboard\\n- Personalized study recommendations based on learning patterns\\n\\nExpected Deliverables: Web-based learning platform with file processing, assessment tools, and analytics visualization.;
+      document.getElementById('extracted-text').value = sample;
+      extractedText = sample;
+      updateStats();
+      alert('Sample content loaded.');
+    }
+
+    // simple escape
+    function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    /* ---------- Assessment generation (heuristic demo) ---------- */
+    document.getElementById('btn-regenerate').addEventListener('click', generateAssessments);
+    document.getElementById('btn-export-quiz').addEventListener('click', exportQuizJson);
+
+    function generateAssessments(){
+      const raw = (document.getElementById('extracted-text').value || '').trim();
+      if(!raw){ alert('No text available. Upload or load sample first.'); return; }
+      const amount = Math.max(1, Math.min(30, parseInt(document.getElementById('num-questions').value || '6')));
+      const sentences = splitSentences(raw).filter(s=>s.split(' ').length > 6);
+      shuffleArray(sentences);
+      const sel = sentences.slice(0, Math.min(amount, sentences.length));
+      const qs = [];
+      sel.forEach((s, idx)=>{
+        // create MCQ or blank
+        if(Math.random() < 0.6) {
+          const mcq = makeMCQFromSentence(s);
+          if(mcq) qs.push(mcq);
+        } else {
+          const fib = makeFillBlankFromSentence(s);
+          if(fib) qs.push(fib);
+        }
+      });
+      generatedQuestions = qs;
+      renderQuestions();
+      updateStats();
+      // update dashboard mock
+      buildMockAnalytics();
+      // update recommendations
+      computeRecommendations(raw, qs);
+    }
+
+    function splitSentences(text){
+      const s = text.replace(/\\n+/g,'. ').replace(/\\s+/g,' ');
+      // crude sentence split
+      const parts = s.split(/[\\.\\?\\!]+/).map(p=>p.trim()).filter(Boolean);
+      return parts;
+    }
+
+    function makeMCQFromSentence(sentence){
+      // simple heuristic: pick a noun-like candidate word (longer than 5 chars)
+      const words = sentence.split(/\\s+/).map(w => w.replace(/[^a-zA-Z]/g,''));
+      const candidates = words.filter(w=>w.length>5);
+      if(candidates.length===0) return null;
+      const answer = candidates[Math.floor(Math.random()*candidates.length)];
+      const options = new Set([answer]);
+      // produce distractors by shuffling other candidates or slicing answer with variations
+      while(options.size < 4) {
+        const alt = randomSimilarWord(answer) || randomWordFromList(words) || (answer.split('').reverse().join(''));
+        options.add(alt);
+      }
+      const opts = shuffleArray(Array.from(options));
+      return {
+        id: 'q_'+Math.random().toString(36).slice(2,8),
+        type: 'mcq',
+        question: sentence.replace(answer, '___'),
+        options: opts,
+        answer: answer
+      };
+    }
+
+    function makeFillBlankFromSentence(sentence){
+      const words = sentence.split(/\\s+/).map(w => w.replace(/[^a-zA-Z]/g,''));
+      const candidates = words.filter(w=>w.length>=4 && /[aeiou]/i.test(w));
+      if(candidates.length===0) return null;
+      const choice = candidates[Math.floor(Math.random()*candidates.length)];
+      const qText = sentence.replace(new RegExp('\\\\b'+escapeReg(choice)+'\\\\b','i'), '___');
+      return {
+        id: 'q_'+Math.random().toString(36).slice(2,8),
+        type: 'fib',
+        question: qText,
+        answer: choice
+      };
+    }
+
+    function randomSimilarWord(word){
+      // simple variations for distractors: trim, suffix/prefix
+      if(!word) return null;
+      if(word.length>6) return word.slice(0, Math.max(3, Math.floor(word.length*0.7)));
+      return word + (Math.random()<0.5 ? 'ing' : 'ed');
+    }
+    function randomWordFromList(list){
+      const w = list[Math.floor(Math.random()*list.length)];
+      return w || '';
+    }
+
+    function escapeReg(s){ return s.replace(/[.*+?^${}()|[\\]\\\\]/g,'\\\\$&'); }
+
+    function renderQuestions(){
+      const el = document.getElementById('questions-list'); el.innerHTML='';
+      if(generatedQuestions.length===0){ el.innerHTML = '<p class="small muted">No questions generated yet.</p>'; return; }
+      generatedQuestions.forEach((q, idx)=>{
+        const container = document.createElement('div'); container.className='question card';
+        if(q.type==='mcq'){
+          container.innerHTML = <h4>Q${idx+1}. ${escapeHtml(q.question)}</h4><div class="options"></div>;
+          const opts = container.querySelector('.options');
+          q.options.forEach(opt=>{
+            const o = document.createElement('div'); o.className='option'; o.textContent = opt;
+            o.addEventListener('click', ()=> {
+              if(o.dataset.answered) return;
+              const correct = (opt === q.answer);
+              o.style.boxShadow = correct? '0 6px 24px rgba(57,255,20,0.15)':'0 6px 24px rgba(255,0,0,0.1)';
+              o.dataset.answered = '1';
+            });
+            opts.appendChild(o);
+          });
+        } else {
+          container.innerHTML = <h4>Q${idx+1}. ${escapeHtml(q.question)}</h4><div style="margin-top:8px"><input placeholder="Type answer..." data-ans="${q.answer}" style="width:60%;padding:8px;border-radius:9px;border:none;background:rgba(255,255,255,0.02);color:#dff" /><button class="btn" style="margin-left:8px">Check</button></div>;
+          container.querySelector('button').addEventListener('click', (ev)=>{
+            const ip = container.querySelector('input');
+            const a = ip.value.trim().toLowerCase();
+            const correct = a === ip.dataset.ans.toLowerCase();
+            ip.style.boxShadow = correct? '0 6px 24px rgba(57,255,20,0.12)':'0 6px 24px rgba(255,0,0,0.12)';
+            if(!correct) ip.value = ip.value + ' (ans: '+ ip.dataset.ans +')';
+          });
+        }
+        el.appendChild(container);
+      });
+    }
+
+    function exportQuizJson(){
+      if(generatedQuestions.length===0){ alert('No questions to export.'); return; }
+      const data = {
+        meta: { createdAt: new Date().toISOString() },
+        questions: generatedQuestions
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'quiz.json';
+      a.click();
+    }
+
+    /* ---------- Simple recommendations & analytics ---------- */
+    function computeRecommendations(text, questions){
+      const lower = text.toLowerCase();
+      const words = lower.split(/[^a-zA-Z]+/).filter(Boolean);
+      const freq = {};
+      words.forEach(w=> freq[w] = (freq[w]||0) + 1);
+      // get top keywords
+      const top = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,8).map(x=>x[0]);
+      // assume "weak" topics are less frequent nouns (simple heuristic)
+      const weak = top.slice(-3);
+      const recEl = document.getElementById('rec-list'); recEl.innerHTML='';
+      if(top.length===0){
+        recEl.innerHTML = '<li class="rec-item small muted">No content analyzed yet.</li>';
+        document.getElementById('insights').textContent = 'Upload or load sample content to get recommendations.';
+        return;
+      }
+      const recs = [
+        {title:Revise core topics: ${top.slice(0,3).join(', ')}, detail:Spend 2 focused sessions of 25 minutes on these topics.},
+        {title:Practice problems on: ${weak.join(', ')}, detail:Generate more practice questions targeting these topics.},
+        {title:Create flashcards for: ${top.slice(3,6).join(', ')}, detail:Use active recall; 20 cards/session.}
+      ];
+      recs.forEach(r=>{
+        const li = document.createElement('li'); li.className='rec-item';
+        li.innerHTML = <strong>${escapeHtml(r.title)}</strong><div class="small muted" style="margin-top:6px">${escapeHtml(r.detail)}</div>;
+        recEl.appendChild(li);
+      });
+      document.getElementById('insights').textContent = Top keywords: ${top.slice(0,6).join(', ')};
+    }
+
+    // basic mock analytics builder
+    let scoreChart, topicChart;
+    function buildMockAnalytics(){
+      // create or update charts
+      const ctx = document.getElementById('scoreChart').getContext('2d');
+      const ctx2 = document.getElementById('topicChart').getContext('2d');
+      const labels = Array.from({length:7}, (_,i)=> {
+        const d = new Date(); d.setDate(d.getDate()-6+i); return d.toLocaleDateString();
+      });
+
+      const scores = labels.map((_,i)=> 60 + Math.round(Math.random()40(i/6+0.2)));
+      const topTopics = generatedQuestions.length ? generatedQuestions.slice(0,6).map((q,i)=> q.type === 'mcq' ? q.answer.slice(0,10) : q.answer) : ['topicA','topicB','topicC'];
+      const counts = topTopics.map((t,i)=> Math.max(1, Math.round(Math.random()*10)));
+
+      if(scoreChart) scoreChart.destroy();
+      scoreChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: 'Score (%)',
+            data: scores,
+            tension: 0.4,
+            fill: true,
+            borderWidth: 2
+          }]
+        },
+        options: { responsive:true, plugins:{legend:{display:false}} }
+      });
+
+      if(topicChart) topicChart.destroy();
+      topicChart = new Chart(ctx2, {
+        type:'pie',
+        data: { labels: topTopics, datasets:[{ data: counts }]},
+        options: { responsive:true, plugins:{legend:{position:'bottom'}} }
+      });
+
+      // activity log
+      const act = document.getElementById('activity'); act.innerHTML = '';
+      const sampleActs = [
+        'Uploaded file: sample_notes.txt',
+        'Extracted text',
+        'Generated 6 questions',
+        'Viewed dashboard'
+      ];
+      sampleActs.forEach(s=>{
+        const li = document.createElement('li'); li.textContent = s; li.style.marginBottom='6px';
+        act.appendChild(li);
+      });
+    }
+
+    /* ---------- Utilities ---------- */
+    function shuffleArray(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } return arr; }
+
+    /* ---------- File drag/drop (bonus) ---------- */
+    window.addEventListener('dragover', (e)=> e.preventDefault());
+    window.addEventListener('drop', (e)=> {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files || []);
+      if(files.length) {
+        uploadedFiles = uploadedFiles.concat(files);
+        renderFileList();
+      }
+    });
+
+    /* ---------- Textarea change reflects to text variable ---------- */
+    document.getElementById('extracted-text').addEventListener('input', (e)=>{
+      extractedText = e.target.value;
+      updateStats();
+    });
+
+    /* ---------- PDF.js config for worker path ---------- */
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.9.179/pdf.worker.min.js';
+    } catch(e){ /* ignore */ }
+
+    /* ---------- Export / Copy recs ---------- */
+    document.getElementById('btn-export-recs').addEventListener('click', ()=>{
+      const lines = Array.from(document.querySelectorAll('#rec-list li')).map(li=> li.innerText);
+      if(lines.length===0){ alert('No recommendations available.'); return; }
+      const blob = new Blob([lines.join('\\n')], {type:'text/plain'});
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download='recommendations.txt'; a.click();
+    });
+    document.getElementById('btn-copy-recs').addEventListener('click', ()=>{
+      const txt = Array.from(document.querySelectorAll('#rec-list li')).map(li=> li.innerText).join('\\n');
+      if(!txt){ alert('No recommendations.'); return; }
+      navigator.clipboard?.writeText(txt).then(()=> alert('Copied to clipboard.'));
+    });
+
+    /* ---------- Small helpers ---------- */
+    function splitWords(text){
+      return text.split(/[^a-zA-Z]+/).filter(Boolean);
+    }
+    // naive sentence splitter earlier used
+
+    /* ---------- PDF & text extraction demo complete ---------- */
+    // done
+  </script>
+</body>
+</html>
